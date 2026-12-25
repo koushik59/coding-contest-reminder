@@ -1,0 +1,579 @@
+{
+  "name": "contests",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b004e5d3-9250-4db1-b964-0118f2d23a76",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://leetcode.com/graphql",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "\n{\n  \"query\": \"query upcomingContests { upcomingContests { title titleSlug startTime duration } }\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "9e7247aa-95a1-43e5-a0cb-73d5cbcb53db",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst contests = $input.first().json.data.upcomingContests;\n\nreturn contests.map(contest => {\n  const start = new Date(contest.startTime * 1000);\n  const end = new Date(\n    (contest.startTime + contest.duration) * 1000\n  );\n\n  return {\n    json: {\n      platform: \"LeetCode\",\n      title: contest.title,\n      url: `https://leetcode.com/contest/${contest.titleSlug}/`,\n      startTime: start.toISOString(),\n      endTime: end.toISOString()\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "de80acdd-53f2-46da-8e77-b67affdeffd7",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "https://www.codechef.com/api/list/contests/all?sort_by=START&sorting_order=asc&offset=0&mode=all",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        144
+      ],
+      "id": "a8b0d4de-45a1-40cc-bac0-24e70ad9e8be",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst data = $input.first().json;\n\nconst contests = data.future_contests || [];\n\nconst now = new Date();\n\nreturn contests\n  .filter(contest => {\n    return new Date(contest.contest_start_date_iso) > now;\n  })\n  .map(contest => {\n    return {\n      json: {\n        platform: \"CodeChef\",\n        title: contest.contest_name,\n        url: `https://www.codechef.com/${contest.contest_code}`,\n        startTime: new Date(\n          contest.contest_start_date_iso\n        ).toISOString(),\n        endTime: new Date(\n          contest.contest_end_date_iso\n        ).toISOString()\n      }\n    };\n  });\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        144
+      ],
+      "id": "1c9e9a1c-6368-43c4-b2a8-5899809279e5",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        816,
+        48
+      ],
+      "id": "b3f9be04-1410-488c-accd-333a5d4a3ff6",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ID"
+        },
+        "start": "={{$json.startTime}}",
+        "end": "={{$json.endTime}}",
+        "useDefaultReminders": false,
+        "additionalFields": {
+          "description": "=Platform: {{$json.platform}} Contest URL: {{$json.url}}",
+          "summary": "={{$json.title}}"
+        },
+        "remindersUi": {
+          "remindersValues": [
+            {
+              "method": "popup",
+              "minutes": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1504,
+        160
+      ],
+      "id": "258f1704-882a-4380-8ec0-fae3454540bf",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "REDACTED",
+          "name": "REDACTED"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ID"
+        },
+        "returnAll": true,
+        "timeMin": "={{$now}}",
+        "timeMax": "={{$now.plus({ days: 30 })}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1056,
+        192
+      ],
+      "id": "2a549c05-e9dc-469e-b171-1fd446b904d9",
+      "name": "Get many events",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "REDACTED",
+          "name": "REDACTED"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get all contests from the Merge node\nconst contests = $('Merge').all().map(item => item.json);\n\n// Get existing Google Calendar events\nconst events = $input.all().map(item => item.json);\n\n// Collect URLs of contests already in Calendar\nconst existingUrls = new Set();\n\nfor (const event of events) {\n  const description = event.description || '';\n\n  const match = description.match(/Contest URL:\\s*(\\S+)/);\n\n  if (match) {\n    existingUrls.add(match[1]);\n  }\n}\n\n// Keep only contests that are not already in Calendar\nconst newContests = contests.filter(contest => {\n  return !existingUrls.has(contest.url);\n});\n\n// Return only new contests\nreturn newContests.map(contest => ({\n  json: contest\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        192
+      ],
+      "id": "bd2a16c5-8956-41a6-9369-b58d88b7c6b5",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        48,
+        -384
+      ],
+      "id": "1918ace7-4408-4bb2-ad26-b6224a0d750b",
+      "name": "Schedule Trigger1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://leetcode.com/graphql",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"query\": \"query upcomingContests { upcomingContests { title titleSlug startTime duration } }\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        -384
+      ],
+      "id": "01caff91-ac3f-4687-8a51-df6856051e3c",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "url": "https://www.codechef.com/api/list/contests/all?sort_by=START&sorting_order=asc&offset=0&mode=all",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        256,
+        -208
+      ],
+      "id": "49285d4f-6ed6-4776-a523-c527516cdaf4",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const contests = $input.first().json.data.upcomingContests;\n\nreturn contests.map(contest => {\n  const start = new Date(contest.startTime * 1000);\n  const end = new Date(\n    (contest.startTime + contest.duration) * 1000\n  );\n\n  return {\n    json: {\n      platform: \"LeetCode\",\n      title: contest.title,\n      url: `https://leetcode.com/contest/${contest.titleSlug}/`,\n      startTime: start.toISOString(),\n      endTime: end.toISOString()\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -384
+      ],
+      "id": "c51098f4-e60f-48d8-9d7d-2cff6e6bff02",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst contests = data.future_contests || [];\n\nconst now = new Date();\n\nreturn contests\n  .filter(contest => {\n    return new Date(contest.contest_start_date_iso) > now;\n  })\n  .map(contest => {\n    return {\n      json: {\n        platform: \"CodeChef\",\n        title: contest.contest_name,\n        url: `https://www.codechef.com/${contest.contest_code}`,\n        startTime: new Date(\n          contest.contest_start_date_iso\n        ).toISOString(),\n        endTime: new Date(\n          contest.contest_end_date_iso\n        ).toISOString()\n      }\n    };\n  });"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        -208
+      ],
+      "id": "b2add52a-1b8c-43b3-83a1-dfad1611e7d0",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        720,
+        -304
+      ],
+      "id": "b17699fa-7fc4-43c1-bd44-f166422d6382",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const contests = $input.all().map(item => item.json);\n\nconst timezone = \"Asia/Kolkata\";\n\n// Get today's date in Indian timezone\nconst today = new Intl.DateTimeFormat(\"en-CA\", {\n  timeZone: timezone,\n  year: \"numeric\",\n  month: \"2-digit\",\n  day: \"2-digit\"\n}).format(new Date());\n\n// Keep only contests happening today in India\nconst todaysContests = contests.filter(contest => {\n  const contestDate = new Intl.DateTimeFormat(\"en-CA\", {\n    timeZone: timezone,\n    year: \"numeric\",\n    month: \"2-digit\",\n    day: \"2-digit\"\n  }).format(new Date(contest.startTime));\n\n  return contestDate === today;\n});\n\n// If no contests, don't create a summary\nif (todaysContests.length === 0) {\n  return [];\n}\n\n// Format contest details\nconst details = todaysContests.map((contest, index) => {\n  const start = new Date(contest.startTime);\n  const end = new Date(contest.endTime);\n\n  const timeFormat = new Intl.DateTimeFormat(\"en-IN\", {\n    timeZone: timezone,\n    hour: \"numeric\",\n    minute: \"2-digit\",\n    hour12: true\n  });\n\n  return `${index + 1}. ${contest.platform} - ${contest.title}\nTime: ${timeFormat.format(start)} - ${timeFormat.format(end)} IST\nLink: ${contest.url}`;\n});\n\n// Create one summary event\nreturn [{\n  json: {\n    title: \"Today's Coding Contest Summary\",\n\n    description: `Today's Coding Contests:\\n\\n${details.join(\"\\n\\n\")}`,\n\n    startTime: `${today}T09:10:00+05:30`,\n\n    endTime: `${today}T09:15:00+05:30`,\n\n    date: today\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -304
+      ],
+      "id": "2b7d47b2-c3d8-43b3-bd75-0060a1b96676",
+      "name": "Code in JavaScript5"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ID"
+        },
+        "returnAll": true,
+        "timeMin": "={{$json.startTime}}",
+        "timeMax": "={{$json.endTime}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1168,
+        -304
+      ],
+      "id": "dd5c9d2d-694f-4bba-85d0-fefd2e04e325",
+      "name": "Get many events1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "REDACTED",
+          "name": "REDACTED"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the summary generated earlier\nconst summary = $('Code in JavaScript5').first().json;\n\n// Get existing calendar events\nconst events = $input.all().map(item => item.json);\n\n// Check whether today's summary already exists\nconst alreadyExists = events.some(event => {\n  return event.summary === summary.title;\n});\n\n// Stop if the summary already exists\nif (alreadyExists) {\n  return [];\n}\n\n// Otherwise, pass the summary forward\nreturn [\n  {\n    json: summary\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        -304
+      ],
+      "id": "a9816f9f-a1fc-45e8-9e8e-2365619b0303",
+      "name": "Code in JavaScript6"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID",
+          "mode": "list",
+          "cachedResultName": "YOUR_GOOGLE_CALENDAR_ID"
+        },
+        "start": "={{$json.startTime}}",
+        "end": "={{$json.endTime}}",
+        "useDefaultReminders": false,
+        "additionalFields": {
+          "description": "={{$json.description}}",
+          "summary": "={{$json.title}}"
+        },
+        "remindersUi": {
+          "remindersValues": [
+            {
+              "method": "popup",
+              "minutes": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1616,
+        -304
+      ],
+      "id": "8ca4ec9f-1dce-4335-979d-3ac62c50c30c",
+      "name": "Create an event1",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "REDACTED",
+          "name": "REDACTED"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Get many events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript5": {
+      "main": [
+        [
+          {
+            "node": "Get many events1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript6": {
+      "main": [
+        [
+          {
+            "node": "Create an event1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
